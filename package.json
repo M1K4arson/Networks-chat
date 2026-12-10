@@ -1,0 +1,25 @@
+{
+  "name": "networks-chat",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/M1K4arson/Networks-chat.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/M1K4arson/Networks-chat/issues"
+  },
+  "homepage": "https://github.com/M1K4arson/Networks-chat#readme",
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "express": "^5.3.0",
+    "typescript": "^7.0.2"
+  }
+}
