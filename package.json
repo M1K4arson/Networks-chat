@@ -1,25 +1,55 @@
 {
-  "name": "networks-chat",
+  "name": "chat-app",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "concurrently -k -n server,client -c blue,green \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "npm run dev -w @chat/server",
+    "dev:client": "npm run dev -w @chat/client",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
+    "docker:dev": "docker compose -f docker-compose.dev.yml up --build",
+    "docker:dev:down": "docker compose -f docker-compose.dev.yml down",
+    "docker:dev:reset": "docker compose -f docker-compose.dev.yml down -v",
+    "docker:prod": "docker compose up --build -d",
+    "docker:prod:down": "docker compose down"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/M1K4arson/Networks-chat.git"
   },
   "keywords": [],
-  "type": "commonjs",
   "bugs": {
     "url": "https://github.com/M1K4arson/Networks-chat/issues"
   },
   "homepage": "https://github.com/M1K4arson/Networks-chat#readme",
   "devDependencies": {
-    "@types/express": "^5.0.6",
-    "@types/node": "^26.6.12",
-    "express": "^5.3.0",
-    "typescript": "^7.0.2"
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

@@ -1,0 +1,91 @@
+# Development stack: hot reload for server + client, Postgres, Node inspector on :9229.
+#
+#   docker compose -f docker-compose.dev.yml up --build
+#
+# App:       http://localhost:5173   (Vite, proxies /api and /socket.io to the server)
+# API:       http://localhost:3000
+# Debugger:  localhost:9229          (VS Code: "Server: Attach (Docker)")
+# Adminer:   http://localhost:8080   (only with: --profile tools)
+name: chat-dev
+
+x-dev-build: &dev-build
+  context: .
+  target: dev
+
+# Source is bind-mounted for hot reload. node_modules live in named volumes so the
+# Linux binaries installed in the image are never shadowed by a host node_modules
+# (esbuild, rollup and friends ship platform specific binaries).
+x-dev-volumes: &dev-volumes
+  - .:/app
+  - node_modules:/app/node_modules
+  - server_node_modules:/app/packages/server/node_modules
+  - client_node_modules:/app/packages/client/node_modules
+  - shared_node_modules:/app/packages/shared/node_modules
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: chat
+      POSTGRES_PASSWORD: chat
+      POSTGRES_DB: chat
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chat -d chat']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  server:
+    build: *dev-build
+    image: chat-dev
+    init: true
+    command: npm run dev:debug -w @chat/server
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgres://chat:chat@db:5432/chat
+      CORS_ORIGIN: http://localhost:5173
+      LOG_LEVEL: debug
+    ports:
+      - '3000:3000'
+      - '9229:9229'
+    volumes: *dev-volumes
+    depends_on:
+      db:
+        condition: service_healthy
+
+  client:
+    build: *dev-build
+    image: chat-dev
+    init: true
+    command: npm run dev -w @chat/client
+    environment:
+      API_TARGET: http://server:3000
+      CHOKIDAR_USEPOLLING: 'true'
+    ports:
+      - '5173:5173'
+    volumes: *dev-volumes
+    depends_on:
+      - server
+
+  # Optional database UI:  docker compose -f docker-compose.dev.yml --profile tools up
+  # Login: System PostgreSQL, Server "db", user/password/database "chat".
+  adminer:
+    image: adminer
+    profiles: ['tools']
+    ports:
+      - '8080:8080'
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  node_modules:
+  server_node_modules:
+  client_node_modules:
+  shared_node_modules:
