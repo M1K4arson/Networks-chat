@@ -9,6 +9,7 @@ import type { Config } from './config';
 import type { Logger } from './logger';
 import { registerSocketHandlers, type ChatIoServer } from './socket';
 import type { MessageStore } from './store';
+import { attachXmpp } from './xmpp'; //xmpp
 
 export interface ChatServer {
   httpServer: HttpServer;
@@ -71,6 +72,7 @@ export function createChatServer({ config, logger, store }: Deps): ChatServer {
     cors: { origin: origins },
   });
   registerSocketHandlers(io, store, logger);
+  const closeXmpp = attachXmpp(httpServer, io, store, logger); //xmpp
 
   return {
     httpServer,
@@ -85,6 +87,7 @@ export function createChatServer({ config, logger, store }: Deps): ChatServer {
         });
       }),
     close: async () => {
+      closeXmpp(); //xmpp
       // io.close() also closes the underlying HTTP server and disconnects all sockets.
       await new Promise<void>((resolve) => {
         void io.close(() => resolve());
