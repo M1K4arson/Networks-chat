@@ -6,7 +6,6 @@ import {
   type DirectConversation,
   type UserSummary,
 } from '@chat/shared';
-import { usingXmpp } from '../socket';
 
 interface Props {
   me: UserSummary;
@@ -59,12 +58,6 @@ export function Sidebar({
         <div>
           <h1>Chats</h1>
           <small>{displayName(me)}</small>
-          <small>
-            {' · '}
-            <a href={usingXmpp ? '/' : '/?protocol=xmpp'}>
-              {usingXmpp ? 'XMPP' : 'Socket.IO'} (switch)
-            </a>
-          </small>
         </div>
         <span className={connected ? 'pill ok' : 'pill warn'}>
           {connected ? 'Online' : 'Offline'}

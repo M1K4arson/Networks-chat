@@ -5,12 +5,8 @@ import {
   type Credentials,
   type ServerToClientEvents,
 } from '@chat/shared';
-import { createXmppSocket } from './xmppSocket'; //xmpp
 
 export type ChatSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
-
-/** Open the page with ?protocol=xmpp to run the whole chat over XMPP. */
-export const usingXmpp = new URLSearchParams(location.search).get('protocol') === 'xmpp'; //xmpp
 
 const STORAGE_KEY = 'chat:credentials';
 
@@ -44,6 +40,5 @@ export function clearCredentials(): void {
 
 /** Connects to the page's own origin; Vite (dev) or Express (prod) routes /socket.io to the API. */
 export function createSocket(credentials: Credentials | null): ChatSocket {
-  if (usingXmpp) return createXmppSocket(credentials); //xmpp
   return io({ autoConnect: false, auth: credentials ?? {} });
 }

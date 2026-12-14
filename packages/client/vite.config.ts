@@ -17,7 +17,6 @@ export default defineConfig({
     proxy: {
       '/api': { target: apiTarget, changeOrigin: true },
       '/socket.io': { target: apiTarget, ws: true, changeOrigin: true },
-      '/xmpp': { target: apiTarget, ws: true }, //xmpp
     },
   },
   build: {
