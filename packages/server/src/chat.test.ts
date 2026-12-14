@@ -49,6 +49,8 @@ describe('chat server', () => {
     return client;
   };
 
+  const PASSWORD = 'correct horse battery';
+
   /** Connects with credentials and resolves once the server confirms the session. */
   const signIn = (credentials: Credentials): Promise<Member> =>
     new Promise((resolve, reject) => {
@@ -57,10 +59,10 @@ describe('chat server', () => {
       client.once('connect_error', reject);
     });
 
-  /** What a phone does on first use: register anonymously, then reconnect as that device. */
-  const signUp = async (username: string): Promise<Member> => {
+  /** Creates an account and connects as it. */
+  const signUp = async (username: string, password = PASSWORD): Promise<Member> => {
     const anonymous = open();
-    const res = await anonymous.emitWithAck('user:register', { username });
+    const res = await anonymous.emitWithAck('user:register', { username, password });
     anonymous.disconnect();
     if (!res.ok) throw new Error(res.error);
     return signIn(res.credentials);
@@ -75,12 +77,11 @@ describe('chat server', () => {
     expect(await res.json()).toMatchObject({ status: 'ok' });
   });
 
-  it('gives every device its own id, even for the same username', async () => {
+  it('gives every account its own id, even for the same username', async () => {
     const first = await signUp('alex');
     const second = await signUp('alex');
 
     expect(first.user.id).not.toBe(second.user.id);
-    expect(first.credentials.deviceId).not.toBe(second.credentials.deviceId);
 
     const found = await first.client.emitWithAck('users:search', { query: 'ALE' });
     expect(found.ok && found.users).toEqual([second.user]); // finds the other alex, not itself
@@ -151,7 +152,7 @@ describe('chat server', () => {
   });
 
   it('rejects unknown devices', async () => {
-    const stranger = open({ deviceId: randomUUID(), token: 'a'.repeat(64) });
+    const stranger = open({ token: 'a'.repeat(64) });
     const error = await new Promise<Error>((resolve) => stranger.once('connect_error', resolve));
     expect(error.message).toBe('INVALID_CREDENTIALS');
   });
@@ -170,5 +171,83 @@ describe('chat server', () => {
 
     const ghost = await ada.client.emitWithAck('message:send', { peerId: randomUUID(), body: 'x' });
     expect(ghost).toEqual({ ok: false, error: 'User not found' });
+  });
+  it('rejects weak passwords at registration', async () => {
+    const anonymous = open();
+    const res = await anonymous.emitWithAck('user:register', {
+      username: 'ada',
+      password: 'short',
+    });
+    expect(res).toEqual({ ok: false, error: 'Use at least 8 characters' });
+  });
+
+  it('lets people find accounts by name and log in with the right password', async () => {
+    const ada = await signUp('ada');
+
+    const anonymous = open();
+    const found = await anonymous.emitWithAck('accounts:lookup', { query: 'ad' });
+    expect(found.ok && found.users.map((u) => u.id)).toEqual([ada.user.id]);
+
+    const wrong = await anonymous.emitWithAck('user:login', {
+      userId: ada.user.id,
+      password: 'wrong password',
+    });
+    expect(wrong).toEqual({ ok: false, error: 'Incorrect password' });
+
+    const login = await anonymous.emitWithAck('user:login', {
+      userId: ada.user.id,
+      password: PASSWORD,
+    });
+    if (!login.ok) throw new Error(login.error);
+    const second = await signIn(login.credentials);
+    expect(second.user.id).toBe(ada.user.id);
+  });
+
+  it('revokes older sessions when the account logs in again', async () => {
+    const ada = await signUp('ada');
+
+    const anonymous = open();
+    const login = await anonymous.emitWithAck('user:login', {
+      userId: ada.user.id,
+      password: PASSWORD,
+    });
+    expect(login.ok).toBe(true);
+
+    const stale = open(ada.credentials);
+    const error = await new Promise<Error>((resolve) => stale.once('connect_error', resolve));
+    expect(error.message).toBe('INVALID_CREDENTIALS');
+  });
+
+  it('locks an account after repeated wrong passwords', async () => {
+    const ada = await signUp('ada');
+
+    // One attempt per connection: each connection is also limited to 5 attempts a minute.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const res = await open().emitWithAck('user:login', {
+        userId: ada.user.id,
+        password: 'wrong password',
+      });
+      expect(res.ok).toBe(false);
+    }
+
+    const locked = await open().emitWithAck('user:login', {
+      userId: ada.user.id,
+      password: PASSWORD,
+    });
+    expect(locked).toEqual({
+      ok: false,
+      error: 'Too many failed attempts. Try again in a few minutes.',
+    });
+  });
+
+  it('invalidates the session on logout', async () => {
+    const ada = await signUp('ada');
+
+    const res = await ada.client.emitWithAck('session:logout');
+    expect(res.ok).toBe(true);
+
+    const again = open(ada.credentials);
+    const error = await new Promise<Error>((resolve) => again.once('connect_error', resolve));
+    expect(error.message).toBe('INVALID_CREDENTIALS');
   });
 });

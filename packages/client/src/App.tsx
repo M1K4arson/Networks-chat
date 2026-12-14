@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { displayName, GENERAL } from '@chat/shared';
+import { displayName, GENERAL, groupIdFromKey } from '@chat/shared';
 import { ChatPane } from './components/ChatPane';
-import { RegisterForm } from './components/RegisterForm';
+import { AuthForm } from './components/AuthForm';
 import { Sidebar } from './components/Sidebar';
 import { useChat } from './useChat';
 
@@ -10,8 +10,15 @@ export function App() {
   // On phones only one pane fits at a time: the chat list or the open chat.
   const [chatOpen, setChatOpen] = useState(false);
 
-  if (chat.status === 'register') {
-    return <RegisterForm error={chat.error} onRegister={chat.register} />;
+  if (chat.status === 'auth') {
+    return (
+      <AuthForm
+        error={chat.error}
+        onRegister={chat.register}
+        onLogin={chat.login}
+        onLookup={chat.lookup}
+      />
+    );
   }
 
   if (chat.status === 'replaced') {
@@ -40,9 +47,27 @@ export function App() {
   }
 
   const isGeneral = chat.activeKey === GENERAL;
-  const title = isGeneral ? 'General' : chat.activePeer ? displayName(chat.activePeer) : 'Chat';
+  const activeGroupId = groupIdFromKey(chat.activeKey);
+  const activeGroup = activeGroupId ? chat.groups[activeGroupId] : undefined;
+
+  const title = isGeneral
+    ? 'General'
+    : activeGroupId
+      ? (activeGroup?.name ?? 'Group')
+      : chat.activePeer
+        ? displayName(chat.activePeer)
+        : 'Chat';
+  const subtitle = isGeneral
+    ? 'Everyone'
+    : activeGroupId
+      ? (activeGroup?.members.map(displayName).join(', ') ?? 'Group chat')
+      : 'Direct message';
+
   const conversations = Object.values(chat.conversations).sort(
     (a, b) => Number(b.last.id) - Number(a.last.id),
+  );
+  const groups = Object.values(chat.groups).sort((a, b) =>
+    (b.last?.createdAt ?? b.createdAt).localeCompare(a.last?.createdAt ?? a.createdAt),
   );
 
   return (
@@ -51,6 +76,7 @@ export function App() {
         me={chat.me}
         connected={chat.connected}
         conversations={conversations}
+        groups={groups}
         unread={chat.unread}
         activeKey={chat.activeKey}
         onSearch={chat.search}
@@ -58,13 +84,22 @@ export function App() {
           chat.open(key, peer);
           setChatOpen(true);
         }}
+        onCreateGroup={async (name, memberIds) => {
+          const error = await chat.createGroup(name, memberIds);
+          if (!error) setChatOpen(true);
+          return error;
+        }}
+        onLogout={() => {
+          setChatOpen(false);
+          chat.logout();
+        }}
       />
       <ChatPane
         title={title}
-        subtitle={isGeneral ? 'Everyone' : 'Direct message'}
+        subtitle={subtitle}
         me={chat.me}
         messages={chat.messages[chat.activeKey] ?? []}
-        isGroup={isGeneral}
+        isGroup={isGeneral || activeGroupId !== null}
         connected={chat.connected}
         error={chat.error}
         onSend={chat.send}

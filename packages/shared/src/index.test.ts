@@ -3,6 +3,8 @@ import {
   credentialsSchema,
   displayName,
   LIMITS,
+  loginPayloadSchema,
+  passwordSchema,
   registerPayloadSchema,
   sendPayloadSchema,
   tagFor,
@@ -11,15 +13,36 @@ import {
 const ID = '3f2b8a10-5c7d-4e6f-8a9b-0c1d2e3f4a5b';
 
 describe('registerPayloadSchema', () => {
-  it('trims the username', () => {
-    expect(registerPayloadSchema.parse({ username: '  Ada ' })).toEqual({ username: 'Ada' });
+  it('trims the username but keeps the password exactly as typed', () => {
+    expect(registerPayloadSchema.parse({ username: '  Ada ', password: ' secret pass ' })).toEqual({
+      username: 'Ada',
+      password: ' secret pass ',
+    });
   });
 
   it('rejects empty and oversized usernames', () => {
-    expect(registerPayloadSchema.safeParse({ username: '   ' }).success).toBe(false);
+    const password = 'long enough';
+    expect(registerPayloadSchema.safeParse({ username: '   ', password }).success).toBe(false);
     expect(
-      registerPayloadSchema.safeParse({ username: 'x'.repeat(LIMITS.username + 1) }).success,
+      registerPayloadSchema.safeParse({ username: 'x'.repeat(LIMITS.username + 1), password })
+        .success,
     ).toBe(false);
+  });
+});
+
+describe('passwordSchema', () => {
+  it('requires 8 to 128 characters', () => {
+    expect(passwordSchema.safeParse('short').success).toBe(false);
+    expect(passwordSchema.safeParse('x'.repeat(8)).success).toBe(true);
+    expect(passwordSchema.safeParse('x'.repeat(LIMITS.password + 1)).success).toBe(false);
+  });
+});
+
+describe('loginPayloadSchema', () => {
+  it('needs an account id and a non-empty password', () => {
+    expect(loginPayloadSchema.safeParse({ userId: ID, password: 'x' }).success).toBe(true);
+    expect(loginPayloadSchema.safeParse({ userId: 'nope', password: 'x' }).success).toBe(false);
+    expect(loginPayloadSchema.safeParse({ userId: ID, password: '' }).success).toBe(false);
   });
 });
 
@@ -42,12 +65,9 @@ describe('sendPayloadSchema', () => {
 });
 
 describe('credentialsSchema', () => {
-  it('requires a uuid device id and a 64 character hex token', () => {
-    expect(credentialsSchema.safeParse({ deviceId: ID, token: 'a'.repeat(64) }).success).toBe(true);
-    expect(credentialsSchema.safeParse({ deviceId: ID, token: 'short' }).success).toBe(false);
-    expect(credentialsSchema.safeParse({ deviceId: 'nope', token: 'a'.repeat(64) }).success).toBe(
-      false,
-    );
+  it('requires a 64 character hex session token', () => {
+    expect(credentialsSchema.safeParse({ token: 'a'.repeat(64) }).success).toBe(true);
+    expect(credentialsSchema.safeParse({ token: 'short' }).success).toBe(false);
   });
 });
 
